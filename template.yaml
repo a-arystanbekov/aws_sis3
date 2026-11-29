@@ -272,6 +272,7 @@ Resources:
             Principal: { Service: lambda.amazonaws.com }
             Action: sts:AssumeRole
       ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess
         - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
       Policies:
         - PolicyName: consumer-access
@@ -291,6 +292,10 @@ Resources:
     Type: AWS::Lambda::Function
     Properties:
       Runtime: python3.13
+      TracingConfig:
+        Mode: Active
+      Layers:
+        - "{{resolve:ssm:/aws/service/powertools/python/x86_64/python3.13/latest}}"
       Handler: index.lambda_handler
       Timeout: 10
       Role: !GetAtt ConsumerRole.Arn
@@ -300,20 +305,40 @@ Resources:
           STATS_TABLE: !Ref StatsTable
       Code:
         ZipFile: |
-          import json, os
+          import json
+          import os
+          import time
+
           import boto3
+          from aws_lambda_powertools import Logger, Metrics, Tracer
+          from aws_lambda_powertools.metrics import MetricUnit
+
+          logger = Logger(service="orders-consumer")
+          tracer = Tracer(service="orders-consumer")
+          metrics = Metrics(namespace="CourseProject/Orders", service="orders-consumer")
 
           ddb = boto3.client("dynamodb")
           PROCESSED = os.environ["PROCESSED_TABLE"]
           STATS = os.environ["STATS_TABLE"]
 
+
           def is_duplicate(err):
               reasons = err.response.get("CancellationReasons", [])
               return any(r.get("Code") == "ConditionalCheckFailed" for r in reasons)
 
+
+          def elapsed_ms(started):
+              return int((time.time() - started) * 1000)
+
+
+          @logger.inject_lambda_context
+          @tracer.capture_lambda_handler
+          @metrics.log_metrics
           def lambda_handler(event, context):
               failed = []
+              processed = duplicates = errors = 0
               for r in event["Records"]:
+                  started = time.time()
                   order_id = "unknown"
                   try:
                       order_id = json.loads(r["body"])["orderId"]
@@ -327,15 +352,34 @@ Resources:
                                       "ExpressionAttributeNames": {"#c": "count"},
                                       "ExpressionAttributeValues": {":one": {"N": "1"}}}},
                       ])
-                      print("processed", order_id)
+                      processed += 1
+                      logger.info("order_processed", extra={
+                          "orderId": order_id, "outcome": "processed",
+                          "durationMs": elapsed_ms(started)})
                   except ddb.exceptions.TransactionCanceledException as e:
                       if is_duplicate(e):
-                          print("duplicate, skipped", order_id)
+                          duplicates += 1
+                          logger.info("order_duplicate", extra={
+                              "orderId": order_id, "outcome": "duplicate",
+                              "durationMs": elapsed_ms(started)})
                       else:
+                          errors += 1
                           failed.append({"itemIdentifier": r["messageId"]})
+                          logger.error("order_failed", extra={
+                              "orderId": order_id, "messageId": r["messageId"],
+                              "outcome": "failed", "errorType": type(e).__name__,
+                              "durationMs": elapsed_ms(started)})
                   except Exception as e:
-                      print("error", r["messageId"], e)
+                      errors += 1
                       failed.append({"itemIdentifier": r["messageId"]})
+                      logger.error("order_failed", extra={
+                          "orderId": order_id, "messageId": r["messageId"],
+                          "outcome": "failed", "errorType": type(e).__name__,
+                          "bodySize": len(r.get("body", "")),
+                          "durationMs": elapsed_ms(started)})
+              metrics.add_metric(name="OrdersProcessed", unit=MetricUnit.Count, value=processed)
+              metrics.add_metric(name="OrdersDuplicate", unit=MetricUnit.Count, value=duplicates)
+              metrics.add_metric(name="OrdersFailed", unit=MetricUnit.Count, value=errors)
               return {"batchItemFailures": failed}
 
   ConsumerLogGroup:
@@ -490,6 +534,33 @@ Resources:
         - ContainerName: app
           ContainerPort: 8080
           TargetGroupArn: !Ref TargetGroup
+
+  # ---------- Observability: saved Logs Insights queries (Practice 8) ----------
+  ErrorsByTypeQuery:
+    Type: AWS::Logs::QueryDefinition
+    Properties:
+      Name: orders/errors-by-type
+      LogGroupNames:
+        - !Ref ConsumerLogGroup
+      QueryString: |
+        fields @timestamp, errorType
+        | filter level = "ERROR"
+        | stats count(*) as n by errorType
+        | sort n desc
+        | limit 20
+
+  LatencyByOutcomeQuery:
+    Type: AWS::Logs::QueryDefinition
+    Properties:
+      Name: orders/p95-latency-by-outcome
+      LogGroupNames:
+        - !Ref ConsumerLogGroup
+      QueryString: |
+        fields @timestamp, outcome, durationMs
+        | filter ispresent(durationMs)
+        | stats pct(durationMs, 95) as p95, count(*) as calls by outcome, bin(5m)
+        | sort p95 desc
+
 
 Outputs:
   AlbUrl:
