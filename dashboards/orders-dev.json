@@ -1,0 +1,281 @@
+{
+  "widgets": [
+    {
+      "type": "alarm",
+      "x": 0,
+      "y": 0,
+      "width": 24,
+      "height": 3,
+      "properties": {
+        "title": "Alarm status (symptom: DLQ depth > 0)",
+        "alarms": [
+          "arn:aws:cloudwatch:us-east-1:136825752514:alarm:orders-dev-DlqNotEmptyAlarm-rnmDCm6yMLVA"
+        ]
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 3,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "metrics": [
+          [
+            "AWS/ApplicationELB",
+            "RequestCount",
+            "LoadBalancer",
+            "app/orders-d-Alb-MpP7Ivt8zSn6/d3bfe3da77bb177b",
+            {
+              "label": "ALB RequestCount"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Invocations",
+            "FunctionName",
+            "orders-dev-ConsumerFunction-3CaW2QIlxSY8",
+            {
+              "label": "Lambda Invocations"
+            }
+          ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "us-east-1",
+        "stat": "Sum",
+        "period": 60,
+        "title": "Traffic: ALB requests and Lambda invocations"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 3,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "metrics": [
+          [
+            "CourseProject/Orders",
+            "OrdersProcessed",
+            "service",
+            "orders-consumer"
+          ],
+          [
+            "CourseProject/Orders",
+            "OrdersDuplicate",
+            "service",
+            "orders-consumer"
+          ],
+          [
+            "CourseProject/Orders",
+            "OrdersFailed",
+            "service",
+            "orders-consumer"
+          ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "us-east-1",
+        "stat": "Sum",
+        "period": 60,
+        "title": "Business: orders per minute (custom EMF metrics)"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 9,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "metrics": [
+          [
+            {
+              "expression": "IF(m1>0, 100*m2/m1, 0)",
+              "label": "ALB 5xx rate %",
+              "id": "e1"
+            }
+          ],
+          [
+            "AWS/ApplicationELB",
+            "RequestCount",
+            "LoadBalancer",
+            "app/orders-d-Alb-MpP7Ivt8zSn6/d3bfe3da77bb177b",
+            {
+              "id": "m1",
+              "visible": false
+            }
+          ],
+          [
+            "AWS/ApplicationELB",
+            "HTTPCode_Target_5XX_Count",
+            "LoadBalancer",
+            "app/orders-d-Alb-MpP7Ivt8zSn6/d3bfe3da77bb177b",
+            {
+              "id": "m2",
+              "visible": false
+            }
+          ],
+          [
+            "AWS/SQS",
+            "ApproximateNumberOfMessagesVisible",
+            "QueueName",
+            "orders-dev-OrdersDLQ-6kkwbrsfWlnU",
+            {
+              "label": "DLQ messages",
+              "yAxis": "right"
+            }
+          ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "us-east-1",
+        "stat": "Sum",
+        "period": 60,
+        "title": "Errors: ALB 5xx rate % and DLQ depth"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 9,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "metrics": [
+          [
+            "AWS/ApplicationELB",
+            "TargetResponseTime",
+            "LoadBalancer",
+            "app/orders-d-Alb-MpP7Ivt8zSn6/d3bfe3da77bb177b",
+            {
+              "stat": "p50",
+              "label": "p50"
+            }
+          ],
+          [
+            "AWS/ApplicationELB",
+            "TargetResponseTime",
+            "LoadBalancer",
+            "app/orders-d-Alb-MpP7Ivt8zSn6/d3bfe3da77bb177b",
+            {
+              "stat": "p95",
+              "label": "p95"
+            }
+          ],
+          [
+            "AWS/ApplicationELB",
+            "TargetResponseTime",
+            "LoadBalancer",
+            "app/orders-d-Alb-MpP7Ivt8zSn6/d3bfe3da77bb177b",
+            {
+              "stat": "p99",
+              "label": "p99"
+            }
+          ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "us-east-1",
+        "stat": "Sum",
+        "period": 60,
+        "title": "Latency: ALB TargetResponseTime p50 / p95 / p99 (s)"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 0,
+      "y": 15,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "metrics": [
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "orders-dev-ConsumerFunction-3CaW2QIlxSY8",
+            {
+              "stat": "p50",
+              "label": "p50"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "orders-dev-ConsumerFunction-3CaW2QIlxSY8",
+            {
+              "stat": "p95",
+              "label": "p95"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Duration",
+            "FunctionName",
+            "orders-dev-ConsumerFunction-3CaW2QIlxSY8",
+            {
+              "stat": "p99",
+              "label": "p99"
+            }
+          ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "us-east-1",
+        "stat": "Sum",
+        "period": 60,
+        "title": "Latency: Lambda Duration p50 / p95 / p99 (ms)"
+      }
+    },
+    {
+      "type": "metric",
+      "x": 12,
+      "y": 15,
+      "width": 12,
+      "height": 6,
+      "properties": {
+        "metrics": [
+          [
+            "AWS/Lambda",
+            "ConcurrentExecutions",
+            "FunctionName",
+            "orders-dev-ConsumerFunction-3CaW2QIlxSY8",
+            {
+              "stat": "Maximum"
+            }
+          ],
+          [
+            "AWS/Lambda",
+            "Throttles",
+            "FunctionName",
+            "orders-dev-ConsumerFunction-3CaW2QIlxSY8",
+            {
+              "stat": "Sum"
+            }
+          ],
+          [
+            "AWS/SQS",
+            "ApproximateAgeOfOldestMessage",
+            "QueueName",
+            "orders-dev-OrdersQueue-SXgiBfBNJv1C",
+            {
+              "stat": "Maximum",
+              "yAxis": "right",
+              "label": "oldest message age (s)"
+            }
+          ]
+        ],
+        "view": "timeSeries",
+        "stacked": false,
+        "region": "us-east-1",
+        "stat": "Sum",
+        "period": 60,
+        "title": "Saturation: concurrency, throttles, queue age"
+      }
+    }
+  ]
+}
